@@ -83,3 +83,9 @@ alias cls="clear && tmux clear-history"
 
 # git
 alias g="git"
+
+# Aliases for some of my generators.
+alias gen-ds="~/code/dither-explorations/diamond-square/target/release/diamond-square"
+alias gen-cq="~/code/dither-explorations/color-quantizer/target/release/color-quantizer"
+alias gen-d="~/code/dither-explorations/rs-dither/target/release/rs-dither"
+alias curate-images="node ~/code/curate-images/index.js"
