@@ -21,6 +21,9 @@ defaults write com.apple.desktopservices DSDontWriteNetworkStores -bool true
 # on USB volumes.
 defaults write com.apple.desktopservices DSDontWriteUSBStores -bool true
 
+# Time Machine skips Downloads (it already skips the Trash).
+sudo tmutil addexclusion -p ~/Downloads
+
 # Homebrew, then everything in the Brewfile: apps, command-line tools and fonts.
 if ! command -v brew >/dev/null; then
 	/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"

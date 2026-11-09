@@ -405,5 +405,5 @@ vscode "tomoki1207.pdf"
 vscode "unifiedjs.vscode-mdx"
 
 # On this Mac but not installable with Homebrew any more, so a new Mac needs them by
-# hand: vault (HashiCorp's own tap has it: hashicorp/tap/vault), and qBittorrent and
-# SunVox, which Homebrew disabled because they fail macOS's Gatekeeper check.
+# hand: qBittorrent and SunVox, which Homebrew disabled because they fail macOS's
+# Gatekeeper check.
