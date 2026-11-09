@@ -1,5 +1,5 @@
 #!/bin/zsh -f
-# update: macOS, Homebrew and language runtime (mise, uv, pnpm) updates in one go.
+# update: macOS, Homebrew, mise, uv and pnpm updates, then Time Machine exclusions.
 # Asks for your password once, up front.
 #
 # Usage: update [--macos]
@@ -73,6 +73,14 @@ else
 fi
 (( $+commands[uv] )) && run "uv: Python tools" uv tool upgrade --all
 (( $+commands[pnpm] )) && [[ -n ${PNPM_HOME-} ]] && run "pnpm: global packages" pnpm update --global
+
+# Time Machine leaves out folders that can be rebuilt: node_modules, virtualenvs, build
+# output (rules: configs/heptapod/rules). heptapod scans ~, which takes a minute or two.
+heptapod_run() {
+	heptapod run >/dev/null && print "New node_modules, virtualenvs and build folders are left out of backups."
+}
+(( $+commands[heptapod] )) && [[ -d ~/.heptapod/rules ]] &&
+	run "Time Machine: skip rebuildable folders" heptapod_run
 
 # --- Apple updates ----------------------------------------------------------
 header "macOS: available updates"

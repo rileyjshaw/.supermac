@@ -6,14 +6,12 @@
 # loads packages from a third-party tap once it's trusted, which `trusted: true` does.
 
 tap "bramstein/webfonttools", trusted: true
-tap "gbevin/tools"
+tap "gbevin/tools", trusted: true
 tap "homebrew/services"
 tap "jonof/kenutils", trusted: true
 tap "osx-cross/arm", trusted: true
 tap "osx-cross/avr", trusted: true
 tap "qmk/qmk", trusted: true
-tap "reeywhaar/tap"
-tap "source-foundry/taproom", trusted: true
 tap "tg44/heptapod", trusted: true
 
 # Search tool like grep, but optimized for programmers
@@ -64,8 +62,6 @@ brew "espeak-ng"
 brew "exiftool"
 # Sorts FAT16 and FAT32 partitions
 brew "fatsort"
-# Command-line encoder frontend for libfdk-aac
-brew "fdk-aac-encoder"
 # Play, record, convert, and stream select audio and video codecs
 brew "ffmpeg"
 # Collection of GNU find, xargs, and locate
@@ -168,8 +164,6 @@ brew "ninja"
 brew "nmap"
 # Libraries for security-enabled client and server applications
 brew "nss"
-# Cryptography and SSL/TLS Toolkit
-brew "openssl@1.1"
 # PNG file optimizer
 brew "optipng"
 # Library to load and enumerate PKCS#11 modules
@@ -240,8 +234,6 @@ brew "tree"
 brew "unbound"
 # Extremely fast Python package installer and resolver, written in Rust
 brew "uv"
-# Secures, stores, and tightly controls access to secrets
-brew "vault"
 # Vi 'workalike' with many additional features
 brew "vim"
 # Image format providing lossless and lossy compression for web images
@@ -261,7 +253,8 @@ brew "zsh-syntax-highlighting"
 cask "1password-cli"
 # Backup and restore SD cards, USB drives, external HDD, etc
 cask "applepi-baker"
-cask "arduino"
+# Arduino development environment
+cask "arduino-ide"
 # Menu bar icon organiser
 cask "bartender"
 # Compact TeX distribution as alternative to the full TeX Live / MacTeX
@@ -284,7 +277,6 @@ cask "cyberduck"
 cask "discord"
 # App to build and share containerised applications and microservices
 cask "docker-desktop"
-cask "fig"
 # Collaborative team software
 cask "figma"
 # Web browser
@@ -297,6 +289,8 @@ cask "font-inconsolata"
 cask "font-roboto-mono"
 cask "font-source-code-pro"
 cask "font-victor-mono"
+# Visualize MIDI activity
+cask "gbevin/tools/showmidi"
 # Pre-built GNU bare-metal toolchain for 32-bit Arm processors
 cask "gcc-arm-embedded"
 # Terminal emulator that uses platform-native UI and GPU acceleration
@@ -319,7 +313,6 @@ cask "kicad"
 cask "ngrok"
 # Home media player
 cask "plex"
-cask "plex-media-player"
 # Home media server
 cask "plex-media-server"
 # Music player focusing on visuals
@@ -328,8 +321,6 @@ cask "plexamp"
 cask "postman"
 # HTTP debugging proxy
 cask "proxyman"
-# Peer to peer Bitorrent client
-cask "qbittorrent"
 # Toolbox companion for QMK Firmware
 cask "qmk-toolbox"
 # Tool to format memory cards complying with the SD File System spec
@@ -338,8 +329,6 @@ cask "sdformatter"
 cask "signal"
 # Team communication and collaboration software
 cask "slack"
-# Create custom static fonts from variable fonts
-cask "source-foundry/taproom/sourcefoundry-slice"
 # Music streaming service
 cask "spotify"
 # Video game digital distribution service
@@ -348,8 +337,6 @@ cask "steam"
 cask "subler"
 # Git client
 cask "sublime-merge"
-# Modular synthesiser
-cask "sunvox"
 # Real time file synchronisation software
 cask "syncthing-app"
 # Python IDE for beginners
@@ -416,3 +403,7 @@ vscode "slevesque.shader"
 vscode "tauri-apps.tauri-vscode"
 vscode "tomoki1207.pdf"
 vscode "unifiedjs.vscode-mdx"
+
+# On this Mac but not installable with Homebrew any more, so a new Mac needs them by
+# hand: vault (HashiCorp's own tap has it: hashicorp/tap/vault), and qBittorrent and
+# SunVox, which Homebrew disabled because they fail macOS's Gatekeeper check.

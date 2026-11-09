@@ -49,6 +49,7 @@ for file in ${(f)"$(git ls-files --cached --others --exclude-standard)"} .secret
 	link $file
 done
 link configs/mise/global.toml .config/mise/config.toml
+link configs/heptapod/rules .heptapod/rules  # what `update` keeps out of Time Machine
 # Private: readable by you only, wherever they're linked from.
 chmod 600 .secrets .birthday 2>/dev/null
 

@@ -19,9 +19,9 @@ The dotfiles in `~` are symlinks into this repo, so editing either one edits the
 | `.aliases`, `.exports` | Shared with the bash fallback (`.bash_profile`), so kept POSIX. |
 | `.functions`, `.navigation`, `.mort`, `.deheic.sh` | zsh functions. |
 | `.config/` | Starship prompt, Ghostty. |
-| `bin/` | Scripts, linked into `~/bin`: `update` (macOS, Homebrew, mise, uv, pnpm), `gist-backup`, `now-playing` (tmux). |
-| `Brewfile` | Every Homebrew package, app and font. `brew bundle cleanup` lists what's installed but not listed. |
-| `configs/` | Things bootstrap installs elsewhere: mise's versions, Touch ID for sudo, Karabiner, the gist backup launchd job. |
+| `bin/` | Scripts, linked into `~/bin`: `update` (macOS, Homebrew, mise, uv and pnpm, then Time Machine exclusions), `gist-backup`, `now-playing` (tmux). |
+| `Brewfile` | Every Homebrew package, app and font. Third-party taps are marked `trusted: true`, which Homebrew 7 requires. `brew bundle cleanup` lists what's installed but not listed. |
+| `configs/` | Things bootstrap installs elsewhere: mise's versions, Touch ID for sudo, Karabiner, the gist backup launchd job, heptapod's rules for what Time Machine skips. |
 
 Languages: [mise](https://mise.jdx.dev) picks Node, pnpm and Python versions per project (following `.nvmrc`) through shims, so shells don't load anything for it. [uv](https://docs.astral.sh/uv/) runs Python projects and tools; pnpm is the package manager for new JS projects.
 

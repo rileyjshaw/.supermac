@@ -1,0 +1,17 @@
+# heptapod 0.2.0 ignores `enabled: false` on sub-rules, so the Downloads and Trash
+# exclusions it ships with are deleted here rather than disabled. ~/Library is skipped.
+name: "node-multi"
+enabled: true
+searchPaths: []
+ignorePaths: []
+ruleType: "list"
+ruleSettings:
+  subRules:
+    - name: "library"
+      enabled: true
+      searchPaths: []
+      ignorePaths: []
+      ruleType: "global"
+      ruleSettings:
+        path: "~/Library"
+        handleWith: "ignore"
