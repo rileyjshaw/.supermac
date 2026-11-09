@@ -2,27 +2,19 @@
 # `brew bundle install --no-upgrade`, which adds anything missing and never removes.
 # `brew bundle cleanup` lists what's installed but not here (it only uninstalls with
 # --force). It installs casks with --adopt, so apps already in /Applications (Cursor,
-# Plexamp, Sublime Merge) are taken over rather than reinstalled. Left out on purpose,
-# pending cleanup: chruby, ruby-install, pyenv, luarocks, python@3.9, python@3.10 (mise
-# and uv replace them), visual-studio-code (Cursor) and corepack (mise installs pnpm).
+# Plexamp, Sublime Merge) are taken over rather than reinstalled. Homebrew 7 only
+# loads packages from a third-party tap once it's trusted, which `trusted: true` does.
 
-tap "armmbed/formulae", "https://github.com/ArmMbed/homebrew-formulae"
-tap "bramstein/webfonttools"
+tap "bramstein/webfonttools", trusted: true
 tap "gbevin/tools"
-tap "heroku/brew"
-tap "homebrew-ffmpeg/ffmpeg"
 tap "homebrew/services"
-tap "jonof/kenutils"
-tap "ngrok/ngrok"
-tap "osx-cross/arm"
-tap "osx-cross/avr"
-tap "qmk/qmk"
+tap "jonof/kenutils", trusted: true
+tap "osx-cross/arm", trusted: true
+tap "osx-cross/avr", trusted: true
+tap "qmk/qmk", trusted: true
 tap "reeywhaar/tap"
-tap "remotemobprogramming/brew"
-tap "rhettbull/osxphotos", "https://github.com/RhetTbull/homebrew-osxphotos"
-tap "sandreas/tap"
-tap "source-foundry/taproom"
-tap "tg44/heptapod"
+tap "source-foundry/taproom", trusted: true
+tap "tg44/heptapod", trusted: true
 
 # Search tool like grep, but optimized for programmers
 brew "ack"
@@ -48,6 +40,8 @@ brew "berkeley-db", link: true
 brew "binwalk"
 # Parser generator
 brew "bison"
+# Convert TrueType/OpenType fonts to WOFF
+brew "bramstein/webfonttools/sfnt2woff"
 # Vector graphics library with cross-device output support
 brew "cairo"
 # Object-file caching compiler wrapper
@@ -120,6 +114,8 @@ brew "imagemagick"
 brew "internetarchive"
 # Extract Digicam setting info from EXIF JPEG headers
 brew "jhead"
+# Ken Silverman's PNG optimisation utility
+brew "jonof/kenutils/pngout"
 # Image manipulation library
 brew "jpeg"
 # New file format for still image compression
@@ -186,8 +182,6 @@ brew "pandoc"
 brew "pango"
 # Shell command parallelization utility
 brew "parallel"
-# General-purpose scripting language
-brew "php"
 # Friendly PIL fork (Python Imaging Library)
 brew "pillow"
 # Package compiler and linker metadata toolkit
@@ -204,6 +198,8 @@ brew "portmidi"
 brew "postgresql@16", link: true
 # Interpreted, interactive, object-oriented programming language
 brew "python@3.13"
+# Quantum Mechanical Keyboard (QMK) Firmware
+brew "qmk/qmk/qmk"
 # Reverse engineering framework
 brew "radare2"
 # Fastest and safest AV1 video encoder
@@ -232,6 +228,8 @@ brew "subversion"
 brew "tag"
 # OCR (Optical Character Recognition) engine
 brew "tesseract"
+# Keeps rebuildable folders like node_modules out of Time Machine
+brew "tg44/heptapod/heptapod"
 # Code-search similar to ack
 brew "the_silver_searcher"
 # Terminal multiplexer
@@ -340,6 +338,8 @@ cask "sdformatter"
 cask "signal"
 # Team communication and collaboration software
 cask "slack"
+# Create custom static fonts from variable fonts
+cask "source-foundry/taproom/sourcefoundry-slice"
 # Music streaming service
 cask "spotify"
 # Video game digital distribution service
