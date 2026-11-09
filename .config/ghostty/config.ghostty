@@ -1,0 +1,36 @@
+# Ghostty (https://ghostty.org): Roboto Mono 14, Nord-style colors, a blinking block
+# cursor, and no bell sound (Ghostty's default). Every option: ghostty +show-config --default --docs
+
+font-family = Roboto Mono
+font-size = 14
+
+background = #232731
+foreground = #cfd6e4
+cursor-color = #cfd6e4
+palette = 0=#2d3241
+palette = 1=#b04b57
+palette = 2=#93b379
+palette = 3=#e5c179
+palette = 4=#6f8fb4
+palette = 5=#a4799d
+palette = 6=#77b3c5
+palette = 7=#dfe3ec
+palette = 8=#3b4457
+palette = 9=#b04b57
+palette = 10=#93b379
+palette = 11=#e5c179
+palette = 12=#6f8fb4
+palette = 13=#a4799d
+palette = 14=#7eafad
+palette = 15=#e7ebf1
+
+cursor-style = block
+cursor-style-blink = true
+
+# Left Option is Alt, for fzf's Alt-C and Alt-B/Alt-F word jumps. Right Option
+# still types special characters (é, ü, ™).
+macos-option-as-alt = left
+
+# Keep the block cursor at the prompt, and the window titles zsh sets (`export
+# title=foo` pins one). Over SSH, remote hosts see TERM=xterm-256color.
+shell-integration-features = no-cursor,no-title,ssh-env

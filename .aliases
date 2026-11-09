@@ -1,14 +1,17 @@
+# Aliases, shared by zsh and the bash fallback, so keep the syntax portable.
+
 # Allow aliases to be sudo’d
 alias sudo='sudo '
 
 # Pretty colors
 alias ls="ls -GFh"
-alias ct='pygmentize -O style=Nord -f console256 -g'
+alias grep='grep --color=auto'
+# Syntax-highlighting cat; the nord style is built into Pygments 2.13+
+alias ct='pygmentize -O style=nord -f console256 -g'
 
 # https://github.com/mathiasbynens/dotfiles/blob/master/.aliases
-# Get OS X Software Updates, and update installed Ruby gems, Homebrew, npm, and their installed packages
-alias update='sudo softwareupdate -i -a; brew update; brew upgrade; brew cleanup; npm install npm -g; npm update -g; gem update --system; gem update'
-alias update-node='brew update && brew upgrade && nvm install stable --reinstall-packages-from="$(nvm current)" && npm install -g npm && npm update -g'
+# (`update`, for macOS, Homebrew and language runtimes, is a script now: ~/bin/update)
+alias update-node='mise upgrade node pnpm'
 
 # IP addresses
 alias ip="dig +short myip.opendns.com @resolver1.opendns.com"
@@ -21,9 +24,10 @@ alias flush="dscacheutil -flushcache && killall -HUP mDNSResponder"
 # Clean up LaunchServices to remove duplicates in the “Open With” menu
 alias lscleanup="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -kill -r -domain local -domain system -domain user && killall Finder"
 
-# View HTTP traffic
-alias sniff="sudo ngrep -d 'en1' -t '^(GET|POST) ' 'tcp and port 80'"
-alias httpdump="sudo tcpdump -i en1 -n -s 0 -w - | grep -a -o -E \"Host\: .*|GET \/.*\""
+# View HTTP traffic on the active network interface (ngrep: brew install ngrep)
+_default_iface() { route -n get default 2>/dev/null | awk '/interface:/ { print $2 }'; }
+alias sniff='sudo ngrep -d "$(_default_iface)" -t "^(GET|POST) " "tcp and port 80"'
+alias httpdump='sudo tcpdump -i "$(_default_iface)" -n -s 0 -w - | grep -a -o -E "Host\: .*|GET \/.*"'
 
 # Canonical hex dump; some systems have this symlinked
 command -v hd > /dev/null || alias hd="hexdump -C"
@@ -37,9 +41,8 @@ command -v sha1sum > /dev/null || alias sha1sum="shasum"
 # Recursively delete `.DS_Store` files
 alias cleanup="find . -type f -name '*.DS_Store' -ls -delete"
 
-# Empty the Trash on all mounted volumes and the main HDD
-# Also, clear Apple’s System Logs to improve shell startup speed
-alias emptytrash="sudo rm -rfv /Volumes/*/.Trashes; sudo rm -rfv ~/.Trash; sudo rm -rfv /private/var/log/asl/*.asl"
+# Empty the Trash on all mounted volumes and the main HDD. Careful: sudo rm -rf.
+alias emptytrash="sudo rm -rfv /Volumes/*/.Trashes; sudo rm -rfv ~/.Trash"
 
 # Show/hide hidden files in Finder
 alias show="defaults write com.apple.finder AppleShowAllFiles -bool true && killall Finder"
@@ -50,7 +53,7 @@ alias hidedesktop="defaults write com.apple.finder CreateDesktop -bool false && 
 alias showdesktop="defaults write com.apple.finder CreateDesktop -bool true && killall Finder"
 
 # URL-encode strings
-alias urlencode='python -c "import sys, urllib as ul; print ul.quote_plus(sys.argv[1]);"'
+alias urlencode='python3 -c "import sys, urllib.parse as ul; print(ul.quote_plus(sys.argv[1]))"'
 
 # Intuitive map function
 # For example, to list all directories that contain a certain file:
@@ -61,12 +64,14 @@ alias map="xargs -n1"
 for method in GET HEAD POST PUT DELETE TRACE OPTIONS; do
 	alias "$method"="lwp-request -m '$method'"
 done
+unset method
 
 # Make Grunt print stack traces by default
 command -v grunt > /dev/null && alias grunt="grunt --stack"
 
-# Lock the screen (when going AFK)
-alias afk="/System/Library/CoreServices/Menu\ Extras/User.menu/Contents/Resources/CGSession -suspend"
+# Lock the screen (when going AFK). Locks immediately if System Settings › Lock
+# Screen requires a password right after the display sleeps.
+alias afk="pmset displaysleepnow"
 alias brb=afk
 alias zzz="pmset sleepnow"
 
@@ -78,8 +83,8 @@ alias addp="git add -p"
 alias delp="git checkout -p --"
 alias remp="delp"
 
-# Clear tmux pane
-alias cls="clear && tmux clear-history"
+# Clear the screen and, inside tmux, the pane's scrollback
+alias cls='clear && { [ -z "$TMUX" ] || tmux clear-history; }'
 
 # git
 alias g="git"

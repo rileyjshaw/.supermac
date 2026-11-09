@@ -79,9 +79,9 @@ local gridShortcuts = {
 	["]"] = function() changeGranulatiry(true, 1) end,
 	["0"] = function() resetGranularity() hs.alert.show(GRIDWIDTH.." x "..GRIDHEIGHT) end,
 	-- First Order Retrievability (maxbittker.com/first-order-retrievability, thanks Max!)
-	["1"] = function() hs.application.launchOrFocus("Visual Studio Code") end,
+	["1"] = function() hs.application.launchOrFocus("Cursor") end,
 	["2"] = function() hs.application.launchOrFocus("Firefox Developer Edition") end,
-	["3"] = function() hs.application.launchOrFocus("iTerm") end,
+	["3"] = function() hs.application.launchOrFocus("Ghostty") end,
 	-- Misc
 	R = hs.reload,
 	H = toggleDesktopVisibility,

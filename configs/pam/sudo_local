@@ -1,0 +1,6 @@
+# sudo_local: local config file which survives system update and is included for sudo
+# Installed by ~/.supermac/bootstrap.sh. Touch ID for sudo; pam_reattach lets it
+# work inside tmux. When Touch ID isn't available (SSH, lid closed), sudo falls back
+# to the password.
+auth       optional       /opt/homebrew/lib/pam/pam_reattach.so ignore_ssh
+auth       sufficient     pam_tid.so

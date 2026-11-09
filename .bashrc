@@ -1,3 +1,2 @@
-[[ -n "$PS1" && -z "$TMUX" ]] && source ~/.bash_profile;
-
-. "$HOME/.cargo/env"
+# Interactive non-login bash (eg. typing `bash` in zsh) gets the same setup.
+[ -r ~/.bash_profile ] && . ~/.bash_profile

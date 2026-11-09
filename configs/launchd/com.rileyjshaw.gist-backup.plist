@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+	Runs ~/bin/gist-backup on Tuesdays and Thursdays at 18:00. If the Mac is asleep
+	then, launchd runs it on wake (cron would just skip it). Installed by bootstrap.sh;
+	run it now with: launchctl kickstart gui/$(id -u)/com.rileyjshaw.gist-backup
+	Log: ~/Library/Logs/gist-backup.log
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.rileyjshaw.gist-backup</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/bin/zsh</string>
+		<string>-fc</string>
+		<string>exec "$HOME/bin/gist-backup"</string>
+	</array>
+	<key>StartCalendarInterval</key>
+	<array>
+		<dict>
+			<key>Weekday</key>
+			<integer>2</integer>
+			<key>Hour</key>
+			<integer>18</integer>
+			<key>Minute</key>
+			<integer>0</integer>
+		</dict>
+		<dict>
+			<key>Weekday</key>
+			<integer>4</integer>
+			<key>Hour</key>
+			<integer>18</integer>
+			<key>Minute</key>
+			<integer>0</integer>
+		</dict>
+	</array>
+	<key>ProcessType</key>
+	<string>Background</string>
+	<key>LowPriorityIO</key>
+	<true/>
+</dict>
+</plist>

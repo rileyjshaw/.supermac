@@ -1,0 +1,70 @@
+# Starship prompt, modeled on the old bash prompt:
+#   [user at host in] ~/code/project ⑂ main ⇣1⇡2 [+!?1] ⋄
+# Colors are the Tomorrow Night Eighties 256-color picks from that prompt.
+# Docs: https://starship.rs/config/
+"$schema" = 'https://starship.rs/config-schema.json'
+
+add_newline = false
+# Only these modules render, so Starship's language and cloud badges stay hidden.
+format = "$username$hostname$directory$git_branch$git_commit$git_state$git_status$character"
+continuation_prompt = "[→ ](209)"
+
+# user and host only over SSH, as before
+[username]
+detect_env_vars = ["SSH_CONNECTION"]
+format = "[$user]($style)[ at ](bold 188)"
+style_user = "bold 209"
+style_root = "bold 210"
+
+[hostname]
+ssh_only = true
+ssh_symbol = ""
+format = "[$hostname]($style)[ in ](bold 188)"
+style = "bold 221"
+
+# Full path with ~ for home, like bash's \w
+[directory]
+format = "[$path]($style)[$read_only]($read_only_style)"
+style = "bold 68"
+truncation_length = 0
+truncate_to_repo = false
+read_only = " ro"
+read_only_style = "210"
+
+[git_branch]
+format = " [$symbol](59)[$branch]($style)"
+symbol = "⑂ "
+style = "bold 176"
+only_attached = true
+
+# Detached HEAD: show the short hash where the branch would be
+[git_commit]
+format = " [⑂ ](59)[$hash]($style)"
+style = "bold 176"
+only_detached = true
+
+# Mid-rebase/merge/cherry-pick progress
+[git_state]
+format = " [$state( $progress_current/$progress_total)]($style)"
+style = "221"
+
+# ⇣behind ⇡ahead, then [+ staged, » renamed, ✘ deleted, ! modified, ? untracked,
+# stash count]. (Starship counts renames and deletions apart from `staged`.)
+[git_status]
+format = "( [$ahead_behind](59))( [\\[$conflicted$staged$renamed$deleted$modified$untracked$stashed\\]]($style))"
+style = "59"
+ahead = "⇡${count}"
+behind = "⇣${count}"
+diverged = "⇣${behind_count}⇡${ahead_count}"
+conflicted = "="
+staged = "+"
+renamed = "»"
+deleted = "✘"
+modified = "!"
+untracked = "?"
+stashed = "${count}"
+
+[character]
+format = " $symbol "
+success_symbol = "[⋄](68)"
+error_symbol = "[⋄](210)"

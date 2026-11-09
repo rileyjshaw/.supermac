@@ -1,0 +1,126 @@
+#!/bin/zsh -f
+# Mirrors your GitHub gists, and the gists you've starred, into ~/code/gists
+# (or wherever `git config gist.home` points). Pull-only: it never pushes, and
+# never deletes or renames anything locally. Auth comes from `gh` (macOS
+# keychain), so no token sits in a file. Keeps gister's layout, so the existing
+# backup carries on: tree/<id> is each checkout, repo/<id> its git directory.
+#
+# Usage: gist-backup [-n|--dry-run] [--limit N] [-j JOBS]
+#
+# Scheduled Tue/Thu 18:00 by ~/Library/LaunchAgents/com.rileyjshaw.gist-backup.plist
+# (missed runs happen at wake). Outside a terminal it logs to
+# ~/Library/Logs/gist-backup.log and posts a notification when something fails.
+
+emulate -R zsh
+setopt pipe_fail
+export PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
+export GIT_TERMINAL_PROMPT=0  # never wait for a password prompt nobody will see
+zmodload zsh/system zsh/datetime
+autoload -Uz zargs
+
+dry_run=false limit=0 jobs=6
+while (( $# )); do
+	case $1 in
+		-n|--dry-run) dry_run=true ;;
+		--limit) limit=${2:?--limit needs a number}; shift ;;
+		-j) jobs=${2:?-j needs a number}; shift ;;
+		-h|--help) sed -n '2,13s/^# \{0,1\}//p' $0; exit 0 ;;
+		*) print -u2 "gist-backup: unknown option: $1"; exit 2 ;;
+	esac
+	shift
+done
+
+interactive=false
+[[ -t 1 ]] && interactive=true
+if ! $interactive; then
+	mkdir -p ~/Library/Logs
+	exec >>~/Library/Logs/gist-backup.log 2>&1
+fi
+
+log() { print -r -- "$(strftime '%Y-%m-%d %H:%M:%S' $EPOCHSECONDS) $*" }
+fail() {
+	log "FAILED: $*"
+	$interactive || osascript -e 'on run argv' \
+		-e 'display notification (item 1 of argv) with title "Gist backup failed"' \
+		-e 'end run' "$*" >/dev/null 2>&1
+	exit 1
+}
+
+# One run at a time (eg. a manual run while launchd's fires).
+lock=${TMPDIR:-/tmp}/gist-backup.lock
+: >>$lock
+zsystem flock -t 0 $lock 2>/dev/null || { log "another gist-backup is running; skipping"; exit 0 }
+
+home=${GIST_HOME:-$(git config --global --path --get gist.home 2>/dev/null)}
+home=${home:-$HOME/code/gists}
+
+(( $+commands[gh] )) || fail "gh isn't installed (brew install gh)"
+gh auth status >/dev/null 2>&1 || fail "gh isn't logged in; run: gh auth login"
+
+log "gist-backup into $home$($dry_run && print ' (dry run)')"
+me=$(gh api user --jq .login 2>&1) || fail "couldn't reach GitHub: $me"
+own_json=$(gh api --paginate --slurp 'gists?per_page=100' 2>&1) || fail "couldn't list gists: $own_json"
+starred_json=$(gh api --paginate --slurp 'gists/starred?per_page=100' 2>&1) || fail "couldn't list starred gists: $starred_json"
+
+own_ids=( ${(f)"$(print -r -- $own_json | jq -r 'add // [] | .[].id')"} )
+starred_ids=( ${(f)"$(print -r -- $starred_json | jq -r --arg me $me 'add // [] | .[] | select(.owner.login != $me) | .id')"} )
+typeset -U ids=( $own_ids $starred_ids )
+(( limit > 0 )) && ids=( ${ids[1,limit]} )
+
+if ! $dry_run; then
+	mkdir -p $home/tree $home/repo || fail "can't create $home"
+	# Metadata (descriptions, file names, URLs), same file names gister used
+	print -r -- $own_json | jq 'add // []' >| $home/gists.list
+	print -r -- $starred_json | jq 'add // []' >| $home/starred.list
+fi
+
+# Prints one status line per gist: cloned, updated, unchanged, skipped or FAILED.
+sync_one() {
+	local id=$1 tree=$home/tree/$1 repo=$home/repo/$1 out before after
+	# Old checkouts use SSH remotes; HTTPS needs no SSH agent under launchd.
+	local -a git=(git -c url.https://gist.github.com/.insteadOf=git@gist.github.com:)
+	if [[ -e $tree/.git && -d $repo ]]; then
+		if [[ -n $($git -C $tree --no-optional-locks status --porcelain --untracked-files=no 2>/dev/null) ]]; then
+			print -r -- "skipped $id (uncommitted local changes)"
+			return
+		fi
+		$dry_run && { print -r -- "would update $id"; return }
+		before=$($git -C $tree rev-parse HEAD 2>/dev/null)
+		if out=$($git -C $tree pull --ff-only --quiet 2>&1); then
+			after=$($git -C $tree rev-parse HEAD 2>/dev/null)
+			[[ $before == $after ]] && print -r -- "unchanged $id" || print -r -- "updated $id"
+		else
+			print -r -- "FAILED $id: ${${out//$'\n'/ }[1,300]}"
+		fi
+	elif [[ -e $tree || -e $repo ]]; then
+		print -r -- "FAILED $id: only one of tree/$id and repo/$id exists; left alone"
+	else
+		$dry_run && { print -r -- "would clone $id"; return }
+		if out=$($git clone --quiet --separate-git-dir $repo https://gist.github.com/$id.git $tree 2>&1); then
+			print -r -- "cloned $id"
+		else
+			print -r -- "FAILED $id: ${${out//$'\n'/ }[1,300]}"
+		fi
+	fi
+}
+
+results=( ${(f)"$(zargs -P $jobs -n 1 -- $ids -- sync_one)"} )
+
+# Local gists that are gone from GitHub (deleted, or unstarred) are kept.
+local_ids=( $home/tree/*(N/:t) )
+local_ids=( ${(M)local_ids:#[[:xdigit:]]##} )
+gone=( ${local_ids:|ids} )
+(( limit > 0 )) && gone=()
+
+count_of() { local -a m=( ${(M)results:#${~1} *} ); print -r -- ${#m} }
+for line in ${(M)results:#(FAILED|skipped) *}; do log "  $line"; done
+summary="${#own_ids} own + ${#starred_ids} starred"
+if $dry_run; then
+	summary+=": $(count_of 'would clone') to clone, $(count_of 'would update') to update"
+else
+	summary+=": $(count_of cloned) cloned, $(count_of updated) updated, $(count_of unchanged) unchanged"
+fi
+failed=$(count_of FAILED)
+summary+=", $(count_of skipped) skipped, $failed failed, ${#gone} only kept locally"
+log $summary
+(( failed == 0 )) || fail "$failed of ${#ids} gists failed to sync; see ~/Library/Logs/gist-backup.log"

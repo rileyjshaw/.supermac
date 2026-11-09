@@ -1,0 +1,147 @@
+#!/bin/zsh -f
+# update: macOS, Homebrew and language runtime (mise, uv, pnpm) updates in one go.
+# Asks for your password once, up front.
+#
+# Usage: update [--macos]
+#
+# macOS updates that need a restart are listed at the end rather than installed,
+# so a multi-gigabyte download never holds up everything else. `update --macos`
+# installs them too, after everything else; on Apple silicon macOS asks for your
+# password once more for that, and you restart when you're ready. Apple updates
+# that don't need a restart (Command Line Tools, Safari) always install. New
+# major macOS versions are left to System Settings.
+
+emulate -R zsh
+setopt pipe_fail
+zmodload zsh/datetime
+
+install_macos=false
+case ${1-} in
+	'') ;;
+	--macos) install_macos=true ;;
+	-h|--help) sed -n '2,12s/^# \{0,1\}//p' $0; exit 0 ;;
+	*) print -u2 "update: unknown option: $1 (see update --help)"; exit 2 ;;
+esac
+
+# Homebrew isn't on PATH when this runs outside a login shell.
+(( $+commands[brew] )) || path+=(/opt/homebrew/bin /usr/local/bin)
+
+start=$EPOCHSECONDS
+typeset -a failed skipped notes
+
+header() { print -P "\n%B%F{68}==> ${1//\%/%%}%f%b" }
+run() {
+	local name=$1
+	shift
+	header $name
+	"$@" || failed+=($name)
+}
+
+print "update asks for your password once, for Apple's and Homebrew's installers."
+sudo -v || exit 1
+# sudo forgets the password after 5 minutes, and Homebrew's cask installers run
+# sudo themselves, so keep it fresh until this script ends (and no longer).
+{ while sleep 50 && kill -0 $$ 2>/dev/null; do sudo -n -v 2>/dev/null || break; done } &!
+keepalive=$!
+sw_list=$(mktemp -t update) || exit 1
+cleanup() {
+	kill $keepalive 2>/dev/null
+	sudo -k  # forget the password now rather than in 5 minutes
+	rm -f $sw_list
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+# Ask Apple what's available while the package managers run.
+softwareupdate --list >|$sw_list 2>&1 &
+sw_pid=$!
+
+if (( $+commands[brew] )); then
+	run "Homebrew: update" brew update
+	run "Homebrew: upgrade" brew upgrade
+	run "Homebrew: cleanup" brew cleanup
+else
+	skipped+=("Homebrew (not installed)")
+fi
+
+# Language runtimes move within the versions in ~/.config/mise/config.toml (eg. to
+# the newest Node 24.x); projects keep their own pins.
+if (( $+commands[mise] )); then
+	run "mise: Node, pnpm, Python" mise upgrade
+else
+	skipped+=("mise (not installed)")
+fi
+(( $+commands[uv] )) && run "uv: Python tools" uv tool upgrade --all
+(( $+commands[pnpm] )) && [[ -n ${PNPM_HOME-} ]] && run "pnpm: global packages" pnpm update --global
+
+# --- Apple updates ----------------------------------------------------------
+header "macOS: available updates"
+wait $sw_pid
+sw_status=$?
+
+# softwareupdate --list prints each update as
+#   * Label: macOS 27.2-26B123
+#   	Title: macOS 27.2, Version: 27.2, Size: 6067473KiB, Recommended: YES, Action: restart,
+typeset -a quick restart restart_names upgrades
+current_major=${$(sw_vers -productVersion)%%.*}
+label=
+while IFS= read -r line; do
+	if [[ $line == *'Label: '* ]]; then
+		label=${line#*Label: }
+	elif [[ -n $label && $line == *'Title: '* ]]; then
+		title=${${line#*Title: }%%, Version:*}
+		version=${${line#*Version: }%%,*}
+		size=${${line#*Size: }%%[^0-9]*}
+		if (( ${size:-0} >= 1048576 )); then
+			name="$title ($(printf '%.1f' $(( size / 1048576.0 ))) GB)"
+		else
+			name="$title ($(( ${size:-0} / 1024 )) MB)"
+		fi
+		print -r -- "  $name"
+		if [[ $line != *'Action: restart'* && $line != *'Action: shut down'* ]]; then
+			quick+=($label)
+		elif [[ $title == macOS* && ${version%%.*} == <-> ]] && (( ${version%%.*} > current_major )); then
+			upgrades+=($name)
+		else
+			restart+=($label) restart_names+=($name)
+		fi
+		label=
+	fi
+done < $sw_list
+
+if (( $#quick + $#restart + $#upgrades == 0 )); then
+	if grep -q 'No new software available' $sw_list; then
+		print "  macOS is up to date."
+	elif (( sw_status != 0 )); then
+		cat $sw_list
+		failed+=("macOS: checking for updates")
+	fi
+fi
+
+for label in $quick; do
+	run "macOS: $label" sudo softwareupdate --install $label
+done
+
+if (( $#restart )); then
+	if $install_macos; then
+		for i in {1..$#restart}; do
+			run "macOS: ${restart_names[i]}, needs a restart" sudo softwareupdate --install ${restart[i]}
+		done
+		notes+=("Restart your Mac to finish installing: ${(j:, :)restart_names}.")
+	else
+		notes+=("Not installed, because they need a restart: ${(j:, :)restart_names}."
+			"Install with \`update --macos\` or in System Settings › General › Software Update.")
+	fi
+fi
+(( $#upgrades )) && notes+=("New macOS version available: ${(j:, :)upgrades}. Upgrade in System Settings › General › Software Update.")
+
+# --- Summary ----------------------------------------------------------------
+header "Summary"
+for note in $notes; do print -r -- $note; done
+(( $#skipped )) && print -r -- "Skipped: ${(j:; :)skipped}."
+elapsed="$(( (EPOCHSECONDS - start) / 60 ))m $(( (EPOCHSECONDS - start) % 60 ))s"
+if (( $#failed )); then
+	print -P "%F{210}Failed:%f ${(j:, :)failed//\%/%%} (details above). Took $elapsed."
+	exit 1
+fi
+print "Everything ${notes:+else }is up to date. Took $elapsed."

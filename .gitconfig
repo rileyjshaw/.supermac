@@ -2,7 +2,8 @@
 [alias]
 	br = branch -vv
 	lg = log --graph --pretty=format:'%Cred%h%Creset - %s %Cgreen(%cr) %C(bold blue)<%an>%C(yellow)%d%Creset' --abbrev-commit --date=relative
-	rmignore = rm --cached `git ls-files -i -X .gitignore`
+	# Untrack files that are tracked but now match .gitignore
+	rmignore = "!git ls-files -z --cached --ignored --exclude-standard | xargs -0 git rm --cached --"
 	st = status
 	amnd = commit -a --amend --no-edit
 	fix-conflicted = "!$EDITOR `git diff --name-only --diff-filter=U`"
@@ -43,8 +44,24 @@
 [diff]
 	# Detect copies as well as renames
 	renames = copies
+	# Clearer diffs when code moves around
+	algorithm = histogram
 [push]
 	default = simple
+	# The first push of a new branch sets its upstream (no --set-upstream)
+	autoSetupRemote = true
+[fetch]
+	# Forget remote branches that were deleted on GitHub
+	prune = true
+[rerere]
+	# Remember how a conflict was resolved and reuse it next time
+	enabled = true
+[merge]
+	# Conflict markers also show the original text
+	conflictStyle = zdiff3
+[branch]
+	# `git branch` lists recently used branches first
+	sort = -committerdate
 [user]
 	name = Riley Shaw
 	email = rileyjshaw@gmail.com
@@ -57,12 +74,14 @@
 	required = true
 [init]
 	defaultBranch = main
-[hub]
-	protocol = ssh
 [gist]
 	home = ~/code/gists
 [credential "https://github.com"]
 	useHttpPath = true
+	# The empty helper drops osxkeychain for this host so only gh answers
+	helper =
 	helper = !/opt/homebrew/bin/gh auth git-credential
 [credential "https://gist.github.com"]
+	# The empty helper drops osxkeychain for this host so only gh answers
+	helper =
 	helper = !/opt/homebrew/bin/gh auth git-credential

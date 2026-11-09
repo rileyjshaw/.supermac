@@ -1,0 +1,55 @@
+#!/bin/zsh -f
+# Prints the track playing in Plexamp, Apple Music or Spotify as a tmux status
+# segment, eg. "Artist ▶︎ Title". Prints nothing when nothing is playing, and
+# ignores browsers and every other app on purpose.
+#
+# Reads macOS's Now Playing info with media-control (brew install media-control),
+# which is the only way to see Plexamp. Music and Spotify fall back to
+# AppleScript, which never launches them.
+# Used by .tmux.conf: #(~/bin/now-playing)
+
+emulate -R zsh
+export PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
+export LC_ALL=en_US.UTF-8  # so truncation counts characters, not bytes
+max=${NOW_PLAYING_MAX:-48}
+
+typeset -A allowed=(
+	tv.plex.plexamp 1
+	com.apple.Music 1
+	com.spotify.client 1
+)
+artist= title= check_scripting=true
+
+if (( $+commands[media-control] )); then
+	# Fields joined by the ASCII unit separator; the artwork is never parsed.
+	info=$(media-control get 2>/dev/null |
+		jq -r '[.bundleIdentifier, (.playing | tostring), .artist, .title]
+			| map(. // "") | join("\u001f")' 2>/dev/null)
+	fields=("${(@ps:\x1f:)info}")
+	if [[ -n ${allowed[${fields[1]-}]-} ]]; then
+		# An allowed app owns Now Playing, so trust it even if it's paused.
+		check_scripting=false
+		[[ ${fields[2]-} == true ]] && artist=${fields[3]-} title=${fields[4]-}
+	fi
+fi
+
+# media-control is missing, or another app (eg. a browser tab) owns Now Playing.
+if [[ -z $title ]] && $check_scripting; then
+	for app in Spotify Music; do
+		pgrep -xq $app || continue
+		out=$(osascript -e "tell application \"$app\" to if player state is playing then return (artist of current track) & tab & (name of current track)" 2>/dev/null)
+		if [[ -n $out ]]; then
+			artist=${out%%$'\t'*} title=${out#*$'\t'}
+			break
+		fi
+	done
+fi
+
+[[ -n $title ]] || exit 0
+
+text=${artist:+$artist ▶︎ }$title
+(( ${#text} > max )) && text="${text[1,max-1]}…"
+text=${text//\#/\#\#}  # a literal # in tmux formats is ##
+
+# Same powerline segment the tmux-spotify plugin used to fill.
+print -rn -- "#[fg=cyan,bg=brightblack,nobold,noitalics,nounderscore]"$''"#[fg=black,bg=cyan] $text #[fg=brightblack]"$''

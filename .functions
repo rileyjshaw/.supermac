@@ -1,231 +1,257 @@
-# https://github.com/mathiasbynens/dotfiles/blob/master/.functions
+# Shell functions (zsh). Partly from https://github.com/mathiasbynens/dotfiles/blob/master/.functions
 
-# Simple calculator
-function calc() {
-	local result="";
-	result="$(printf "scale=10;$*\n" | bc --mathlib | tr -d '\\\n')";
-	#                       └─ default (when `--mathlib` is used) is 20
-	#
-	if [[ "$result" == *.* ]]; then
-		# improve the output for decimal numbers
-		printf "$result" |
-		sed -e 's/^\./0./'        `# add "0" for cases like ".5"` \
-			-e 's/^-\./-0./'      `# add "0" for cases like "-.5"`\
-			-e 's/0*$//;s/\.$//';  # remove trailing zeros
+# Simple calculator, eg. `calc 2*(3+4)/7` (globbing is off for its arguments)
+calc() {
+	local result
+	result=$(print -r -- "scale=10;$*" | bc --mathlib | tr -d '\\\n')
+	#                         └─ default (when `--mathlib` is used) is 20
+	if [[ $result == *.* ]]; then
+		# Add a leading 0 to ".5" and "-.5", then drop trailing zeros
+		result=$(print -r -- "$result" | sed -e 's/^\./0./' -e 's/^-\./-0./' -e 's/0*$//' -e 's/\.$//')
+	fi
+	print -r -- "$result"
+}
+alias calc='noglob calc'
+
+# Open a project from ~/code: a new tmux window with three panes (one showing a
+# clock), plus the editor and Sublime Merge. Takes nested paths
+# (`hi dither-explorations/rs-dither`), any existing directory (`hi .`), or a bare
+# folder name found up to three levels under ~/code (`hi rs-dither`).
+# Set HI_ROOT or HI_EDITOR to override ~/code or the editor (cursor, then code).
+hi() {
+	emulate -L zsh
+	local root=${HI_ROOT:-$HOME/code} query=${1%/} target
+	if [[ -z $query ]]; then
+		print 'hi!'
+		return
+	fi
+
+	if [[ $query == (.|..|/*|./*|../*|\~*) ]]; then
+		# An explicit path: ., .., ./x, /x, ~/x
+		target=${~query}
+		[[ -d $target ]] || { print -u2 "hi: no such folder: $query"; return 1; }
+	elif [[ -d $root/$query ]]; then
+		target=$root/$query
 	else
-		printf "$result";
-	fi;
-	printf "\n";
+		# Find the first path component by name, then keep matches that have the
+		# rest of the path, so `hi rs-dither/src` works too.
+		local head=${query%%/*} tail=
+		[[ $query == */* ]] && tail=/${query#*/}
+		local -a matches
+		matches=( ${(f)"$(find -H "$root" -maxdepth 3 \
+			\( -name node_modules -o -name target -o -name vendor -o -name '.?*' \) -prune \
+			-o -type d -name "$head" -print 2>/dev/null)"} )
+		[[ -n $tail ]] && matches=( ${^matches}$tail(N/) )
+		if (( $#matches == 0 )); then
+			print -u2 "hi: no folder named '$query' in $root"
+			return 1
+		elif (( $#matches > 1 )); then
+			print -u2 "hi: '$query' matches ${#matches} folders; pick one:"
+			local m
+			for m in ${matches[1,10]}; do print -u2 -- "  ${m#$root/}"; done
+			(( $#matches > 10 )) && print -u2 -- "  …and $(( $#matches - 10 )) more"
+			return 1
+		fi
+		target=$matches[1]
+	fi
+	target=${target:A}
+
+	if [[ -n $TMUX ]]; then
+		tmux new-window -c "$target" -n "${target:t}" \; \
+			split-window -h -c "$target" \; \
+			split-window -v -c "$target" \; \
+			clock-mode \; \
+			select-pane -t 0
+	else
+		print -u2 "hi: not inside tmux, so skipping the window and panes"
+	fi
+
+	local editor
+	for editor in $HI_EDITOR cursor code; do
+		(( $+commands[$editor] )) && { $editor "$target"; break; }
+	done
+
+	# Open the whole repository in Sublime Merge, even from a subfolder.
+	local repo
+	if (( $+commands[smerge] )) && repo=$(git -C "$target" rev-parse --show-toplevel 2>/dev/null); then
+		smerge -b "$repo"
+	fi
 }
+# …with completion that descends into subfolders of ~/code
+_hi() { _path_files -W "${HI_ROOT:-$HOME/code}" -/ }
+(( $+functions[compdef] )) && compdef _hi hi
 
-# Open a project relative to the ~/code directory, eg. `hi rileyjshaw`
-function hi() {
-    if [ $# -eq 0 ]; then
-        echo "hi!"
-    else
-        local target_dir="$HOME/code/$1"
-        tmux new-window -c "$target_dir" -n "${1%/}" \; \
-            split-window -h -c "$target_dir" \; \
-            split-window -v -c "$target_dir" \; \
-            clock \; \
-            select-pane -t 0
-        code "$target_dir"
-
-        # Check if it's a Git repository and call smerge if it is.
-        if git -C "$target_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-            smerge -b "$target_dir"
-        fi
-    fi
+# Pick a tmux session: lists the running ones, then Enter attaches "default"
+# (creating it if needed), or type a name. .zshrc runs this in new Ghostty windows.
+tmux-pick() {
+	local name
+	if tmux ls 2>/dev/null; then
+		read "name?Session [default]: "
+	fi
+	tmux attach -t "${name:-default}" 2>/dev/null || tmux new -s "${name:-default}"
 }
-# …with autocomplete!
-_hi() {
-    local cur base_dir
-    cur="${COMP_WORDS[COMP_CWORD]}"
-
-    # Determine the base directory for completion.
-    if [[ "$cur" == */* ]]; then
-        base_dir="$HOME/code/${cur%/*}"
-    else
-        base_dir="$HOME/code"
-    fi
-
-    # Generate completions relative to the base directory.
-    local IFS=$'\n' # Handle directory names with spaces.
-    COMPREPLY=($(compgen -d "$base_dir/${cur##*/}" -- "${cur}") )
-    COMPREPLY=("${COMPREPLY[@]#"$HOME/code/"}") # Remove base path for display.
-}
-complete -F _hi hi
 
 # Create a data URL from a file
-function dataurl() {
-	local mimeType=$(file -b --mime-type "$1");
+dataurl() {
+	local mimeType
+	mimeType=$(file -b --mime-type "$1")
 	if [[ $mimeType == text/* ]]; then
-		mimeType="${mimeType};charset=utf-8";
+		mimeType="${mimeType};charset=utf-8"
 	fi
-	echo "data:${mimeType};base64,$(openssl base64 -in "$1" | tr -d '\n')";
+	print -r -- "data:${mimeType};base64,$(openssl base64 -in "$1" | tr -d '\n')"
 }
 
 # Syntax-highlight JSON strings or files
 # Usage: `json '{"foo":42}'` or `echo '{"foo":42}' | json`
-function json() {
-	if [ -t 0 ]; then # argument
-		python -mjson.tool <<< "$*" | pygmentize -l javascript;
+json() {
+	if [[ -t 0 ]]; then # argument
+		python3 -m json.tool <<< "$*" | pygmentize -l json
 	else # pipe
-		python -mjson.tool | pygmentize -l javascript;
-	fi;
+		python3 -m json.tool | pygmentize -l json
+	fi
 }
 
-# Run `dig` and display the most useful info
-function digg() {
-	dig +nocmd "$1" any +multiline +noall +answer;
+# Show a domain's common DNS records. (`dig ANY` is refused by most servers now.)
+digg() {
+	local type
+	for type in A AAAA CNAME MX NS TXT; do
+		dig +nocmd "$1" "$type" +multiline +noall +answer
+	done
 }
 
 # Show all the names (CNs and SANs) listed in the SSL certificate
 # for a given domain
-function getcertnames() {
-	if [ -z "${1}" ]; then
-		echo "ERROR: No domain specified.";
-		return 1;
-	fi;
+getcertnames() {
+	if [[ -z $1 ]]; then
+		print "ERROR: No domain specified."
+		return 1
+	fi
 
-	local domain="${1}";
-	echo "Testing ${domain}…";
-	echo ""; # newline
+	local domain=$1
+	print "Testing ${domain}…"
+	print # newline
 
-	local tmp=$(echo -e "GET / HTTP/1.0\nEOT" \
-		| openssl s_client -connect "${domain}:443" -servername "${domain}" 2>&1);
+	local tmp
+	tmp=$(print "GET / HTTP/1.0\nEOT" \
+		| openssl s_client -connect "${domain}:443" -servername "${domain}" 2>&1)
 
-	if [[ "${tmp}" = *"-----BEGIN CERTIFICATE-----"* ]]; then
-		local certText=$(echo "${tmp}" \
+	if [[ $tmp == *"-----BEGIN CERTIFICATE-----"* ]]; then
+		local certText
+		certText=$(print -r -- "$tmp" \
 			| openssl x509 -text -certopt "no_aux, no_header, no_issuer, no_pubkey, \
-			no_serial, no_sigdump, no_signame, no_validity, no_version");
-		echo "Common Name:";
-		echo ""; # newline
-		echo "${certText}" | grep "Subject:" | sed -e "s/^.*CN=//" | sed -e "s/\/emailAddress=.*//";
-		echo ""; # newline
-		echo "Subject Alternative Name(s):";
-		echo ""; # newline
-		echo "${certText}" | grep -A 1 "Subject Alternative Name:" \
-			| sed -e "2s/DNS://g" -e "s/ //g" | tr "," "\n" | tail -n +2;
-		return 0;
+			no_serial, no_sigdump, no_signame, no_validity, no_version")
+		print "Common Name:"
+		print # newline
+		print -r -- "$certText" | grep "Subject:" | sed -e "s/^.*CN *= *//" | sed -e "s/\/emailAddress=.*//"
+		print # newline
+		print "Subject Alternative Name(s):"
+		print # newline
+		print -r -- "$certText" | grep -A 1 "Subject Alternative Name:" \
+			| sed -e "2s/DNS://g" -e "s/ //g" | tr "," "\n" | tail -n +2
+		return 0
 	else
-		echo "ERROR: Certificate not found.";
-		return 1;
-	fi;
+		print "ERROR: Certificate not found."
+		return 1
+	fi
 }
 
 # `v` with no arguments opens the current directory in Vim, otherwise opens the
 # given location
-function v() {
-	if [ $# -eq 0 ]; then
-		vim .;
+v() {
+	if (( $# == 0 )); then
+		vim .
 	else
-		vim "$@";
-	fi;
+		vim "$@"
+	fi
 }
 
 # `o` with no arguments opens the current directory, otherwise opens the given
 # location
-function o() {
-	if [ $# -eq 0 ]; then
-		open .;
+o() {
+	if (( $# == 0 )); then
+		open .
 	else
-		open "$@";
-	fi;
+		open "$@"
+	fi
 }
 
 # `tre` is a shorthand for `tree` with hidden files and color enabled, ignoring
 # the `.git` directory, listing directories first. The output gets piped into
 # `less` with options to preserve color and line numbers, unless the output is
 # small enough for one screen.
-function tre() {
-	tree -aC -I '.git|node_modules|bower_components' --dirsfirst "$@" | less -FRNX;
+tre() {
+	tree -aC -I '.git|node_modules|bower_components' --dirsfirst "$@" | less -FRNX
 }
 
-# List remaining TODOs on a project. Thanks @sergeio x1000 for this!
-# Usage: todo <name> <optional flag string eg. STOPSHIP>
-function todos() {
-	todo_usage() { echo "todo: [-l] <name> [<flagstring>]" 1>&2; }
-
-	local OPTIND flag l
-	while getopts ":l" flag; do
-		case "${flag}" in
-			l)
-				l=true
-				;;
-			*)
-				echo "Invalid option: -$OPTARG";
-				todo_usage
-				;;
+# List remaining TODOs on a project, oldest first. Thanks @sergeio x1000 for this!
+# Usage: todos [-l] <name> [<flag, default TODO>]   (-l just counts them)
+# Matches eg. `TODO(riley)`, and prints `<date> <file>:<line> <text>`.
+todos() {
+	emulate -L zsh
+	local usage='usage: todos [-l] <name> [<flag, default TODO>]'
+	local opt count=false
+	local OPTIND=1
+	while getopts ':l' opt; do
+		case $opt in
+			l) count=true ;;
+			*) print -u2 -- "Invalid option: -$OPTARG"; print -u2 -- $usage; return 2 ;;
 		esac
 	done
-	shift $((OPTIND-1))
+	shift $(( OPTIND - 1 ))
+	(( $# )) || { print -u2 -- $usage; return 2; }
 
-	# All of a user's TODOs, ordered by date
-	_groupby_grep_file_output () {
-		# Groups filename:1\nfilename:2 into filename:1,2
-		awk -F: '{if ($1 in arr)
-						arr[$1] = (arr[$1] "," $2)
-					else
-						arr[$1] = $2}
-					END {
-						for (key in arr) printf("%s:%s\n", key, arr[key])
-				 }'
-	}
+	local pattern="${2:-TODO}($1)"
+	if $count; then
+		git grep -n -F -e "$pattern" | wc -l | tr -d ' '
+		return
+	fi
 
-	_nums_to_blame_opts () {
-		# Turn "1,2,3" into "-L 1,1 -L 2,2 -L 3,3"
-		opts=""
-		for num in $(sed 's/,/ /g' <<< $1); do
-			opts="$opts -L $num,$num"
-		done
-		echo "$opts"
-	}
+	# Group matching line numbers by file so each file is blamed once.
+	local -A lines
+	local file line
+	while IFS=: read -r file line _; do
+		lines[$file]+=" -L $line,$line"
+	done < <(git grep -n -F -e "$pattern")
 
-	_grep_to_blame () {
-		while read LINE; do
-			filename=$(cut -d: -f1 <<< $LINE)
-			line_nums=$(cut -d: -f2 <<< $LINE)
-			blame_line_opts=$(_nums_to_blame_opts $line_nums)
-			eval "git blame --show-name --show-number $blame_line_opts '$filename'"
-		done
-	}
-
-	_transform_blame_line () {
-		# Replace hash with date, remove committer name
-		while read blame_line; do
-			hsh=$(cut -d' ' -f1 <<< $blame_line)
-			rest=$(cut -d' ' -f2- <<< $blame_line)
-			# Remove '(Committer M. Name 2020-01-01 99:99 -7000 123)    '
-			rest=$(sed -e 's/ \([0-9]\+\) ([^)]*) */:\1 /' <<< $rest)
-			date=$(git show -s --format='%ad' --date=short $hsh)
-			echo "$date $rest"
-		done
-	}
-
-	git grep -n "${2:-TODO}($1)" \
-		| if [ "$l" = true ]; then wc -l; else _groupby_grep_file_output \
-		| _grep_to_blame \
-		| _transform_blame_line \
-		| sort; fi
+	# `git blame -c` prints: <hash>\t(<author>\t<date>\t<line>)<text>
+	for file in ${(k)lines}; do
+		git blame -c --date=short ${=lines[$file]} -- "$file" |
+			awk -F '\t' -v f="$file" '{
+				split($4, a, ")"); n = a[1]; text = substr($4, length(n) + 2)
+				sub(/^[ \t]+/, "", text); print $3 " " f ":" n " " text
+			}'
+	done | sort
 }
 
-function asciify() {
-	echo $1 | tr -cd '\000-\177'
+# Strip non-ASCII characters
+asciify() {
+	print -r -- "$*" | LC_ALL=C tr -cd '\000-\177'
 }
 
-function asciify-prompt() {
-	PS1=$(asciify "$PS1")
-	PS2=$(asciify "$PS2")
+# Switch to a plain ASCII prompt (eg. for terminals without Unicode fonts)
+asciify-prompt() {
+	PROMPT='%B%F{68}%~%f%b > '
+	PROMPT2='> '
+	RPROMPT=''
 }
 
-# Print the password of the Wi-Fi network you're currently on.
-# Accepts an optional SSID argument to print the password of another network.
-function wifi-password() {
-	security find-generic-password -D "AirPort network password" -a "${1:-`/System/Library/PrivateFrameworks/Apple80211.framework/Versions/Current/Resources/airport -I | awk '/ SSID/ {print substr($0, index($0, $2))}'`}" -gw;
+# Print the password of a saved Wi-Fi network: `wifi-password "Network name"`.
+# Without an argument it tries the current network, but recent macOS versions
+# hide the SSID from command-line tools unless they have Location access.
+wifi-password() {
+	local ssid=$1
+	if [[ -z $ssid ]]; then
+		local iface=$(networksetup -listallhardwareports | awk '/Wi-Fi|AirPort/ { getline; print $2; exit }')
+		ssid=$(ipconfig getsummary "${iface:-en0}" 2>/dev/null | awk -F ' SSID : ' '/ SSID : / { print $2; exit }')
+		if [[ -z $ssid || $ssid == '<redacted>' ]]; then
+			print -u2 "wifi-password: macOS is hiding the current network name; pass it as an argument"
+			return 1
+		fi
+	fi
+	security find-generic-password -D "AirPort network password" -a "$ssid" -gw
 }
 
 for file in ~/.{deheic.sh,mort}; do
-	[ -r "$file" ] && [ -f "$file" ] && source "$file";
-done;
-unset file;
+	[[ -r $file ]] && source $file
+done
+unset file

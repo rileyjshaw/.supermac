@@ -1,0 +1,14 @@
+# Default runtime versions for every shell, editor and coding agent. mise's shims
+# (on PATH via .exports) pick the version per project when a command runs, so
+# shells pay nothing at startup. Docs: https://mise.jdx.dev
+[tools]
+node = "24"     # Agent Squad and misery.co need Node 24; projects pin others in .nvmrc
+pnpm = "12"     # in projects with a packageManager pin, pnpm runs that version instead
+python = "3.13"
+
+[settings]
+# Follow .nvmrc and .node-version. Not .python-version: uv runs Python projects, and
+# two work repos put pyenv environment names there, which mise can't install.
+idiomatic_version_file_enable_tools = ["node"]
+# `mise upgrade` retires the version it replaced a day later (mise's default). mise
+# only manages its own installs, never nvm's, pyenv's or uv's folders.

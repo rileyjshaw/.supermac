@@ -1,3 +1,27 @@
+# Environment variables and PATH. Sourced by .zprofile (zsh) and by the bash
+# fallback in .bash_profile, so keep this POSIX sh: no zsh-only syntax.
+
+# Homebrew. The first shell runs `brew shellenv`. Nested login shells (tmux panes)
+# inherit its variables and only need brew's directories moved back in front of
+# /usr/bin, which macOS's path_helper reorders. That saves a brew call per pane.
+if [ -z "${HOMEBREW_PREFIX-}" ]; then
+	for _brew in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+		if [ -x "$_brew" ]; then
+			eval "$("$_brew" shellenv ${ZSH_VERSION:+zsh})"
+			break
+		fi
+	done
+	unset _brew
+else
+	export PATH="$HOMEBREW_PREFIX/bin:$HOMEBREW_PREFIX/sbin:$PATH"
+fi
+
+# mise shims: `node`, `npm`, `pnpm`, `python`… run the version each project asks for
+# (versions: ~/.config/mise/config.toml). Ahead of Homebrew, which has its own python3.
+_mise_shims="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/shims"
+[ -d "$_mise_shims" ] && export PATH="$_mise_shims:$PATH"
+unset _mise_shims
+
 # Add `~/bin` to the `$PATH`
 export PATH="$HOME/bin:$PATH";
 # Agent Squad: expose user commands without duplicate PATH entries.
@@ -8,56 +32,49 @@ if [ -d "$HOME/.local/bin" ]; then
   esac
 fi
 # End Agent Squad PATH
-# Add sbin to $PATH for homebrew
-export PATH="/usr/local/sbin:$PATH";
-# Also add this for M1 Macs
-eval "$(/opt/homebrew/bin/brew shellenv)"
 
 # Lemme code
 export EDITOR='vim'
 
 # https://github.com/mathiasbynens/dotfiles/blob/master/.exports
-# Enable persistent REPL history for `node`.
-NODE_REPL_HISTORY_FILE=~/.node_history;
-# Allow 32³ entries; the default is 1000.
-NODE_REPL_HISTORY_SIZE='32768';
-
-# Increase Bash history size. Allow 32³ entries; the default is 500.
-export HISTSIZE='32768';
-export HISTFILESIZE="${HISTSIZE}";
-# Omit duplicates and commands that begin with a space from history.
-export HISTCONTROL='ignoreboth';
+# Allow 32³ entries in the `node` REPL history; the default is 1000. (The file
+# itself defaults to ~/.node_repl_history.)
+export NODE_REPL_HISTORY_SIZE='32768';
 
 # Prefer US English and use UTF-8.
 export LANG='en_US.UTF-8';
 export LC_ALL='en_US.UTF-8';
 
-# Highlight section titles in manual pages.
-export LESS_TERMCAP_md="${yellow}";
+# Highlight section titles in manual pages (yellow, 256-color 221).
+LESS_TERMCAP_md="$(printf '\033[38;5;221m')"; export LESS_TERMCAP_md;
 
 # Don’t clear the screen after quitting a manual page.
 export MANPAGER='less -X';
 
-# Always enable colored `grep` output.
-export GREP_OPTIONS='--color=auto';
-
-# Node
-export NVM_DIR="$HOME/.nvm"
-
+# Yarn v1 global binaries
 export PATH="$HOME/.yarn/bin:$HOME/.config/yarn/global/node_modules/.bin:$PATH"
 
-# pnpm
-export PNPM_HOME="/Users/lamp/Library/pnpm"
-export PATH="$PATH:$PNPM_HOME"
+# pnpm: global commands (`pnpm add --global`) live in $PNPM_HOME/bin since pnpm 11
+export PNPM_HOME="$HOME/Library/pnpm"
+case ":$PATH:" in
+	*":$PNPM_HOME/bin:"*) ;;
+	*) export PATH="$PATH:$PNPM_HOME/bin" ;;
+esac
 # pnpm end
 
-# Anaconda
-export PATH="$PATH:/usr/local/miniconda3/bin"
+# Puppeteer (glyphhanger uses it) drives the Chrome you already have. Without this
+# it downloads its own Chrome, about 540 MB per version, and never deletes old ones.
+export PUPPETEER_EXECUTABLE_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
-# Ruby too
-export PATH="$PATH:/usr/local/opt/ruby/bin"
+# Rust toolchain
+[ -r "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
+
+# Google Cloud SDK
+if [ -d "$HOME/google-cloud-sdk/bin" ]; then
+	export PATH="$HOME/google-cloud-sdk/bin:$PATH"
+fi
 
 # If Orca is built, add it to the path
 if [ -x ~/code/Orca-c/build/orca ]; then
-  export PATH="$PATH:$HOME/code/Orca-c/build"
+	export PATH="$PATH:$HOME/code/Orca-c/build"
 fi

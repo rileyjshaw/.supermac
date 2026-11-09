@@ -34,3 +34,7 @@ pip-log.txt
 tags
 Thumbs.db
 TODO_RJS.md
+
+# Claude Code local files
+**/.claude/settings.local.json
+**/.claude/.cc-writes/

@@ -1,6 +1,3 @@
-# Only seed cd's autocompletion with directories
-complete -d cd
-
 ###
 # Shortcuts
 #####
@@ -19,53 +16,47 @@ alias ....="cd ../../.."
 alias .....="cd ../../../.."
 alias -- -="cd -"
 
-# Move up n directories, or to root of repository if no argument is provided
-function up() {
-	limit=$1
-	initial_pwd="$PWD";
-	while [ $# == 0 ] || [ "$limit" -gt 0 ]; do
-		cd ..;
-		if [ "$PWD" == "/" ]; then
-			cd "$initial_pwd";
-			echo "Too high."
-			return 1;
+# Move up n directories, or to the root of the repository if no argument is given
+up() {
+	local limit=${1:-} start=$PWD
+	if [[ -n $limit && $limit != <-> ]]; then
+		print -u2 "usage: up [n]"
+		return 2
+	fi
+	while [[ -z $limit ]] || (( limit > 0 )); do
+		cd .. || return
+		if [[ $PWD == / ]]; then
+			cd "$start"
+			print "Too high."
+			return 1
 		fi
-		if [ $# == 0 ]; then
-			for repo in ".git" ".hg"; do
-				if [ -d "$repo" ]; then
-					return 0;
-				fi
-			done
+		if [[ -z $limit ]]; then
+			[[ -d .git || -d .hg ]] && return 0
 		else
-			((limit--))
+			(( limit-- ))
 		fi
 	done
 }
 
 # mkdir and cd into it
-function mcd() {
-	mkdir -p "$@" && eval cd "\"\$$#\"";
+mcd() {
+	mkdir -p "$@" && cd -- "${@[-1]}"
 }
 # cd and list it
-function cl() {
-	cd "$@" && ls;
+cl() {
+	cd "$@" && ls
 }
 # Determine size of a file or total size of a directory
-function fs() {
-	if du -b /dev/null > /dev/null 2>&1; then
-		local arg=-sbh;
+fs() {
+	if (( $# )); then
+		du -sh -- "$@"
 	else
-		local arg=-sh;
+		du -sh -- .[^.]*(N) *(N)
 	fi
-	if [[ -n "$@" ]]; then
-		du $arg -- "$@";
-	else
-		du $arg .[^.]* *;
-	fi;
 }
 # Change working directory to the top-most Finder window location
-function cdf() { # short for `cdfinder`
-	cd "$(osascript -e 'tell app "Finder" to POSIX path of (insertion location as alias)')";
+cdf() { # short for `cdfinder`
+	cd "$(osascript -e 'tell app "Finder" to POSIX path of (insertion location as alias)')"
 }
 
 ###

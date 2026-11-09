@@ -1,35 +1,32 @@
-function numSuffix() {
+# `mort`: a memento mori for the terminal. Sourced by .functions.
+
+# Ordinal suffix for a day of the month: 1 -> st, 22 -> nd, 13 -> th
+numSuffix() {
 	case ${1: -2} in
-		01|21|31) echo "st";;
-		02|22)    echo "nd";;
-		03|23)    echo "rd";;
-		*)        echo "th";;
-	esac;
+		01|21|31|1) print st ;;
+		02|22|2)    print nd ;;
+		03|23|3)    print rd ;;
+		*)          print th ;;
+	esac
 }
 
-function day() { date "+%A the %-d$(numSuffix %d)"; }
-function week() { date +%V; }
+day() { date "+%A the %-d$(numSuffix "$(date +%d)")"; }
+week() { date +%V; }
 
-function center() {
-	col=$(( ($(tput cols) - ${#1}) / 2));
-	printf "%*s" $col;
-	echo "$1";
+center() {
+	local col=$(( (COLUMNS - ${#1}) / 2 ))
+	(( col < 0 )) && col=0
+	printf '%*s%s\n' $col '' "$1"
 }
 
-if tput setaf 1 &> /dev/null; then
-	light_grey=$(tput setaf 188);
-	reset=$(tput sgr0);
-else
-	light_grey="\e[1;37m";
-	reset="\e[0m";
-fi;
-
-function mort() {
-	echo $light_grey
-	center "Day `~/.daysalive.sh`.";
-	center "Week `week` of this year.";
-	center "It is `day`.";
-	echo $reset;
-	center 💀;
-	echo;
+mort() {
+	print -Pn '%F{188}'
+	print
+	center "Day $(~/.daysalive.sh)."
+	center "Week $(week) of this year."
+	center "It is $(day)."
+	print -Pn '%f'
+	print
+	center 💀
+	print
 }

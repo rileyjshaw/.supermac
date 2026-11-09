@@ -3,3 +3,5 @@
 # For global .gitignore, add patterns to .gitignore_global
 .secrets
 external/*
+# Birth date for .daysalive.sh; bootstrap copies it to ~ like .secrets
+.birthday
