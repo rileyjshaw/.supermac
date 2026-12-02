@@ -70,8 +70,3 @@ export PUPPETEER_EXECUTABLE_PATH="/Applications/Google Chrome.app/Contents/MacOS
 if [ -d "$HOME/google-cloud-sdk/bin" ]; then
 	export PATH="$HOME/google-cloud-sdk/bin:$PATH"
 fi
-
-# If Orca is built, add it to the path
-if [ -x ~/code/Orca-c/build/orca ]; then
-	export PATH="$PATH:$HOME/code/Orca-c/build"
-fi
